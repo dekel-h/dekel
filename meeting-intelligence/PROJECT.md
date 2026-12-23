@@ -48,8 +48,9 @@ These are proposals. Each one can be changed before implementation starts.
 | D10 | Search: SQLite FTS5 over transcript segments, using the **trigram tokenizer** if D1 supports it | Hebrew attaches prefixes to words (ה/ו/ב/ל/מ/ש/כ), which defeats word-token matching. See DATABASE.md |
 | D11 | App login: Google Sign-In restricted to one allowlisted email, D1-backed sessions. Cloudflare Access in front is optional extra protection | Reuses the Google OAuth needed for Calendar |
 | D12 | `user_id` column on top-level tables from day one (one row in `users`) | Cheap now, painful to retrofit |
-| D13 | Browser recording is in the MVP (owner's request, 2026-12-23). Format: **Opus, mono, 24 kbps target** in WebM, about 10 MB per hour | Small files at speech quality, and a 2-hour meeting stays under OpenAI's 25 MB limit. Working prototype: [prototype/recorder.html](prototype/recorder.html) |
+| D13 | Browser recording is in the MVP (owner's request, 2026-12-23). Format: **Opus, mono, 24 kbps target** in WebM, about 10 MB per hour | Small files at speech quality, and a 2-hour meeting stays under OpenAI's 25 MB limit. Working prototype: [prototype/notepad.html](prototype/notepad.html) |
 | D14 | Live transcription is in the MVP (owner's request, 2026-12-23) as a **draft**, with timestamps and speaker names. The saved recording is still transcribed by a full provider, and that result is canonical | Live recognition misses words and handles one language at a time. The provider run gives better text and automatic speaker separation |
+| D15 | The product is a **notepad first** (owner's request, 2026-12-23), in the spirit of Granola: the user's rough notes are the centre, and AI completes them from the transcript. The user's lines are never rewritten, AI lines look different, and every AI line links to its transcript source | This is what sets Granola apart from a summarizer. The rules come from the review of open-source projects in [RESEARCH.md](RESEARCH.md) |
 
 ## Open questions for the owner
 

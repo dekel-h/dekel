@@ -169,8 +169,21 @@ React + TypeScript + Vite + Tailwind + shadcn/ui, desktop-first. Routes: Dashboa
 ### Live transcript
 
 - The prototype uses the browser's `SpeechRecognition` (`he-IL` or `en-US`, one at a time). It stops periodically, so it is restarted until the recording ends, and a few words can be lost at each restart. In Chrome the audio goes to Google's speech service, so the UI says so and offers "no transcript".
-- It cannot tell voices apart. The user taps the current speaker (or keys 1–9) and can correct any line afterwards. Automatic speaker separation comes from the provider transcript after the meeting.
+- It cannot tell voices apart. The user taps the current speaker (or Alt+1–9, so digits can still be typed in notes) and can correct any line afterwards. Automatic speaker separation comes from the provider transcript after the meeting.
 - Milestone 2 evaluates a provider's streaming API as a replacement. Hebrew support and price for streaming are **not yet verified**.
+
+### Notepad and note completion
+
+Implemented in `prototype/notepad.html`. The production version keeps the same rules.
+
+- The model receives the user's note lines and the transcript lines, both numbered. For a user's line it returns only the number, and the app inserts the original text. A line the model skips is added back at the end, so a note is never lost or reworded.
+- Every AI line carries transcript line numbers. The app drops numbers that don't exist and labels a line that has no source.
+- Each note line stores the recording time at which it was written, which helps match it to the conversation.
+- The output language follows the transcript, not the notes.
+- An empty section is left out. A negative decision ("we will not do X") is kept.
+- Completing again keeps the previous version. A failed or cancelled run changes nothing.
+- An AI line that the user edits becomes the user's line.
+- The prototype condenses very long transcripts part by part and keeps line numbers, because its Claude connection accepts 256 KiB per request. The API version doesn't need this (section 5).
 
 ## 8. Repository layout (proposed)
 

@@ -16,13 +16,13 @@ Scaffold the Worker + Vite + React + Tailwind + shadcn/ui and set up the `wrangl
 
 ## Milestone 2: Upload + transcription (Week 2)
 
-Build in-browser recording with the live draft transcript and speaker tagging (start from `prototype/recorder.html`; evaluate provider streaming for Hebrew), multipart audio upload and the playback endpoint. Add the provider interface, the signed media URLs and the `ProcessMeeting` workflow (submit → await → store → select). Build adapters in order: ElevenLabs Scribe, OpenAI `gpt-transcribe`, then ivrit.ai on RunPod, including the WhisperX-style diarization configuration. Add immutable run storage, the canonical transcript, the transcript view (RTL-aware, speakers, timestamps), corrections with history, speaker → participant mapping, and cost recording.
+Build in-browser recording with the live draft transcript and speaker tagging (start from `prototype/notepad.html`; evaluate provider streaming for Hebrew), multipart audio upload and the playback endpoint. Add the provider interface, the signed media URLs and the `ProcessMeeting` workflow (submit → await → store → select). Build adapters in order: ElevenLabs Scribe, OpenAI `gpt-transcribe`, then ivrit.ai on RunPod, including the WhisperX-style diarization configuration. Add immutable run storage, the canonical transcript, the transcript view (RTL-aware, speakers, timestamps), corrections with history, speaker → participant mapping, and cost recording.
 
 **Done when:** a real Hebrew/English recording uploaded on staging comes back with a saved transcript from at least two real providers, and both raw outputs are preserved. Contract tests pass for each provider that is marked as working.
 
 ## Milestone 3: Intelligence (Week 3)
 
-Build the Anthropic summarizer (structured output → `summary.md`, decisions, action items) and summary edits with history. Add FTS search after the trigram and D1 check, with the `LIKE` fallback. Build the search UI and filters, Markdown and zip export, the full archive export, Google Calendar connect, sync and cron, event ↔ meeting linking, and the dashboard (today / upcoming / recent / missing transcripts). Add the spending limit and usage totals.
+Build the notepad and note completion (rules in ARCHITECTURE.md, "Notepad and note completion"), on top of the Anthropic summarizer (structured output → `summary.md`, decisions, action items), with templates and edit history. Add questions about one meeting, with citations. Add FTS search after the trigram and D1 check, with the `LIKE` fallback. Build the search UI and filters, Markdown and zip export, the full archive export, Google Calendar connect, sync and cron, event ↔ meeting linking, and the dashboard (today / upcoming / recent / missing transcripts). Add the spending limit and usage totals.
 
 **Done when:** the whole flow works end to end. Upload → transcript → summary → searchable → exportable, linked to a real calendar event.
 
