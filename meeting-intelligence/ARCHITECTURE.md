@@ -166,6 +166,12 @@ React + TypeScript + Vite + Tailwind + shadcn/ui, desktop-first. Routes: Dashboa
 - A chunk is written to IndexedDB every 5 seconds, so a closed tab or crash loses seconds, not the meeting. The finished recording then uploads through the normal multipart flow.
 - Limits: it captures the microphone only. On a video call with headphones, the other side is not recorded (that needs Phase 3 desktop capture). Phones may stop recording when the screen locks.
 
+### Live transcript
+
+- The prototype uses the browser's `SpeechRecognition` (`he-IL` or `en-US`, one at a time). It stops periodically, so it is restarted until the recording ends, and a few words can be lost at each restart. In Chrome the audio goes to Google's speech service, so the UI says so and offers "no transcript".
+- It cannot tell voices apart. The user taps the current speaker (or keys 1–9) and can correct any line afterwards. Automatic speaker separation comes from the provider transcript after the meeting.
+- Milestone 2 evaluates a provider's streaming API as a replacement. Hebrew support and price for streaming are **not yet verified**.
+
 ## 8. Repository layout (proposed)
 
 ```

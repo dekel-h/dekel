@@ -24,11 +24,11 @@ The core principle is that **every conversation becomes permanent, searchable, s
 
 ## MVP scope (Phase 1)
 
-In scope: Google Calendar (read-only), **browser microphone recording (compressed)**, manual audio upload, multi-provider transcription (Hebrew/English), AI summaries with decisions and action items, permanent R2 archive with D1 metadata, search and filters, Markdown export, basic dashboard.
+In scope: Google Calendar (read-only), **browser microphone recording (compressed) with a live draft transcript**, manual audio upload, multi-provider transcription (Hebrew/English), AI summaries with decisions and action items, permanent R2 archive with D1 metadata, search and filters, Markdown export, basic dashboard.
 
 The MVP also includes a read-only MCP server (Week 4, Definition of Done #11). The roadmap allows it to slip behind a reliable archive and transcription workflow.
 
-Out of scope for the MVP: desktop/system-audio capture, live transcription, Zoom/Meet/Teams bots, write-capable MCP tools, usage dashboard UI, and multi-user support. The schema leaves room for multi-user support (see DATABASE.md).
+Out of scope for the MVP: desktop/system-audio capture, Zoom/Meet/Teams bots, write-capable MCP tools, usage dashboard UI, and multi-user support. The schema leaves room for multi-user support (see DATABASE.md).
 
 ## Decisions taken in this plan
 
@@ -49,6 +49,7 @@ These are proposals. Each one can be changed before implementation starts.
 | D11 | App login: Google Sign-In restricted to one allowlisted email, D1-backed sessions. Cloudflare Access in front is optional extra protection | Reuses the Google OAuth needed for Calendar |
 | D12 | `user_id` column on top-level tables from day one (one row in `users`) | Cheap now, painful to retrofit |
 | D13 | Browser recording is in the MVP (owner's request, 2026-12-23). Format: **Opus, mono, 24 kbps target** in WebM, about 10 MB per hour | Small files at speech quality, and a 2-hour meeting stays under OpenAI's 25 MB limit. Working prototype: [prototype/recorder.html](prototype/recorder.html) |
+| D14 | Live transcription is in the MVP (owner's request, 2026-12-23) as a **draft**, with timestamps and speaker names. The saved recording is still transcribed by a full provider, and that result is canonical | Live recognition misses words and handles one language at a time. The provider run gives better text and automatic speaker separation |
 
 ## Open questions for the owner
 

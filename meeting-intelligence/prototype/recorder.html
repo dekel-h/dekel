@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>מקליט פגישות</title>
-<meta name="claude:search" content="A Hebrew voice recorder for meetings. Press record, pause or stop, watch the live waveform and file size, then play, rename, download or delete recordings kept in this browser. Audio is compressed to mono Opus. The top of the page turns red while recording. Also known as a voice memo app or meeting recorder.">
+<meta name="claude:search" content="A Hebrew voice recorder for meetings with live transcription. Press record, pause or stop, watch the live waveform and file size, then play, rename, download or delete recordings kept in this browser. A live Hebrew or English transcript appears while you talk and is saved with timestamps and speaker names picked by hand. Audio is compressed to mono Opus. The top of the page turns red while recording. Also known as a voice memo app.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Hebrew:wght@400;500;600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#1c1110);--ink:light-dark(#2a1216,#fbe9e4);--soft:light-dark(#74535a,#c9a8a2);--line:light-dark(#ecd9d3,#40292a);--field:light-dark(#ffd5c7,#4a211c);--red:#c9341f;--act:light-dark(#b02c19,#ff9d8a)}
@@ -36,10 +36,32 @@ li input[type=text]{width:100%;border-color:transparent;font-weight:500;font-siz
 li input[type=text]:hover,li input[type=text]:focus{border-color:var(--soft)}
 li small{font-size:14px;color:var(--soft);grid-column:2}
 li .play{width:44px;padding:0;display:grid;place-items:center;background:var(--red);border-color:var(--red);color:#fff}
-li .acts{display:flex;gap:6px}
+li .acts{display:flex;flex-wrap:wrap;gap:6px}
 li .acts button{border-color:transparent;color:var(--act);padding:0 10px}
 li .acts button:hover{border-color:currentColor}
 input[type=range]{direction:ltr;grid-column:2/-1;width:100%;border:0;accent-color:var(--red);height:32px}
+select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--soft);border-radius:10px;min-height:44px;padding:0 12px}
+select:focus-visible,summary:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+#live{padding-bottom:clamp(24px,4vw,48px)}
+.lines{max-height:min(46vh,440px);overflow-y:auto;border-top:1px solid var(--line);margin-top:12px;padding-top:12px;font-size:18px}
+.lines p{display:grid;grid-template-columns:60px minmax(0,1fr);gap:8px;padding:5px 0}
+.lines time{direction:ltr;text-align:right;font-size:14px;line-height:28px;color:var(--soft);font-variant-numeric:tabular-nums}
+.lines button{all:unset;cursor:pointer;color:var(--act)}
+.lines button:focus-visible{outline:2px solid currentColor}
+.lines .who{all:unset;cursor:pointer;font-weight:600;color:var(--act);margin-inline-end:8px;border-bottom:1px dotted currentColor}
+.people{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.people span{display:inline-flex}
+.people button{padding:0 14px}
+.people [aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.people .x{border:0;padding:0;width:36px;color:var(--soft)}
+.people form{display:flex;gap:8px;margin:0}
+.people input{width:130px}
+li .text form{display:flex;gap:4px;margin:0}
+li .text form input[type=text]{width:120px;font:inherit;border-color:var(--soft)}
+.lines .now{color:var(--soft)}
+#live .hint{color:var(--soft);font-size:14px;margin-top:10px}
+li .text{grid-column:1/-1;margin-top:8px}
+li .text .lines{font-size:16px;margin-top:4px}
 #empty{border-top:1px solid var(--line);padding:24px 0;color:var(--soft)}
 .note{margin-top:28px;color:var(--soft);font-size:14px}
 @media(max-width:560px){li{grid-template-columns:44px minmax(0,1fr)}li .acts{grid-column:2;margin-inline-start:-10px}}
@@ -54,6 +76,12 @@ input[type=range]{direction:ltr;grid-column:2/-1;width:100%;border:0;accent-colo
  <p id="msg" role="alert" hidden></p>
 </header>
 <main>
+ <section id="live">
+  <div class="top"><h2 id="lh">תמלול חי</h2><select id="lang" aria-label="שפת התמלול"><option value="he-IL">עברית</option><option value="en-US">English</option><option value="off">בלי תמלול</option></select></div>
+  <div id="people" class="people" role="group" aria-label="מי מדבר עכשיו"></div>
+  <div id="lines" class="lines" role="log" aria-labelledby="lh" tabindex="0"></div>
+  <p id="hint" class="hint"></p>
+ </section>
  <h2>הקלטות</h2>
  <p id="empty">עוד אין הקלטות. מה שיוקלט יופיע כאן, ואפשר יהיה להאזין לו ולהוריד אותו.</p>
  <ul id="list"></ul>
@@ -65,7 +93,45 @@ const BITS=24000,SLICE=5000;
 const TYPES=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4;codecs=opus','audio/mp4'];
 const clock=ms=>{const s=Math.floor(ms/1000),p=n=>String(n).padStart(2,'0'),h=Math.floor(s/3600);return (h?h+':':'')+p(Math.floor(s/60)%60)+':'+p(s%60)};
 const size=b=>b<1e6?Math.round(b/1e3)+'KB':(b/1e6).toFixed(1)+'MB';
+const el=(tag,p={},...kids)=>{const e=Object.assign(document.createElement(tag),p);e.append(...kids);return e};
 const say=t=>{$('msg').hidden=!t;$('msg').textContent=t||''};
+
+/* live transcript: the browser's own recognizer. It stops by itself every minute or so, so it is restarted until the recording ends */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition,lang=$('lang'),box=$('lines');
+try{const v=localStorage.getItem('lang');if([...lang.options].some(o=>o.value===v))lang.value=v}catch{}
+/* the browser recognizer can't tell voices apart, so the speaker is tapped (or keys 1-9) and can be corrected per line */
+let people=[],talk='',taps=[];try{people=JSON.parse(localStorage.getItem('people')||'[]').filter(x=>typeof x==='string').slice(0,20)}catch{}
+const keep=()=>{try{localStorage.setItem('people',JSON.stringify(people))}catch{};if(cur){cur.rec.speakers=[...people];putRec({...cur.rec}).catch(()=>{})}};
+const pick=n=>{talk=n;taps.push({t:elapsed(),n});roster()};
+/* a tap comes a moment after the new voice starts, so look slightly past the start of the phrase */
+const speakerAt=t=>{let n=taps[0]?.n??talk;for(const k of taps)if(k.t<=t+2000)n=k.n;return n};
+const adder=(id,done)=>{const f=el('form',{},el('input',{id,type:'text',maxLength:40,placeholder:'שם משתתף',dir:'auto',autocomplete:'off'}),el('button',{textContent:'הוספה'}));f.firstChild.setAttribute('aria-label','שם משתתף');
+ f.onsubmit=e=>{e.preventDefault();const v=f.firstChild.value.trim();if(v){f.firstChild.value='';done(v)}};return f};
+function roster(){const had=document.activeElement?.id==='person',draft=$('person')?.value||'';$('people').replaceChildren(...people.map((n,i)=>{const b=el('button',{textContent:n,title:i<9?'מקש '+(i+1):'',onclick:()=>pick(n)});b.setAttribute('aria-pressed',talk===n);
+  const x=el('button',{className:'x',textContent:'×',onclick(){people=people.filter(p=>p!==n);if(talk===n)pick('');keep();roster()}});x.setAttribute('aria-label','הסרת '+n);return el('span',{},b,x)}),
+  adder('person',v=>{if(!people.includes(v))people.push(v);if(!talk)pick(v);keep();roster();$('person').focus()}));$('person').value=draft;if(had)$('person').focus()}
+addEventListener('keydown',e=>{const n=people[e.key-1];if(cur&&n&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/INPUT|SELECT/.test(e.target.tagName))pick(n)});
+const who=(l,names,save)=>{const b=el('button',{className:'who',type:'button',title:'לחיצה מחליפה דובר'}),put=()=>{b.textContent=(l.who||'ללא שם')+':'};put();
+ b.onclick=()=>{const a=[...new Set([...names(),''])];l.who=a[(a.indexOf(l.who||'')+1)%a.length];put();save()};return b};
+const line=(l,seek,names,save)=>{const p=document.createElement('p'),t=document.createElement('time'),x=document.createElement('span');x.dir='auto';x.textContent=l.text;
+ if(seek){const b=document.createElement('button');b.textContent=clock(l.t);b.setAttribute('aria-label','ניגון מ‑'+clock(l.t));b.onclick=()=>seek(l.t/1000);t.append(b)}else t.textContent=clock(l.t);const c=el('div',{});if(names&&(names().length||l.who))c.append(who(l,names,save));else if(l.who)c.append(el('strong',{textContent:l.who+': '}));c.append(x);p.append(t,c);return p};
+const PRIV='זו טיוטה אוטומטית, בלי זיהוי דוברים אוטומטי: לוחצים על שם (או על המקשים 1–9) כשמישהו מתחיל לדבר, ולחיצה על שם בתמלול מתקנת אותו. בכרום, הקול נשלח לשירות הדיבור של גוגל. לפגישה רגישה כדאי לבחור "בלי תמלול".';
+const hint=t=>$('hint').textContent=t||(!SR?'הדפדפן הזה לא תומך בתמלול חי. ההקלטה עובדת כרגיל. לתמלול כדאי לפתוח בכרום במחשב.':lang.value==='off'?'ההקלטה תישמר בלי תמלול, והקול לא יישלח לשום שירות.':PRIV);
+const show=(node,live)=>{const end=box.scrollHeight-box.scrollTop-box.clientHeight<60;box.querySelector('.now')?.remove();if(node){if(live)node.className='now';box.append(node)}if(end)box.scrollTop=box.scrollHeight};
+const blank=()=>{const p=document.createElement('p');p.className='now';p.style.display='block';p.textContent=!SR||lang.value==='off'?'התמלול כבוי.':cur?'מקשיב. המילים יופיעו כאן.':'המילים יופיעו כאן תוך כדי הדיבור.';box.replaceChildren(p)};
+function listen(me){
+ if(!SR||lang.value==='off'||me.sr||me.deaf||me.ending||!me.from)return;
+ const sr=me.sr=new SR();sr.lang=lang.value;sr.continuous=true;sr.interimResults=true;
+ let n=0,at=null,now='',err='';const add=t=>{const l={t:Math.round(at??elapsed()),text:t};l.who=speakerAt(l.t);me.rec.lines.push(l);at=null;show(line(l,null,()=>people,()=>putRec({...me.rec}).catch(()=>{})));putRec({...me.rec}).catch(()=>{})};
+ sr.onresult=e=>{me.fails=0;hint();now='';for(let i=n;i<e.results.length;i++){const r=e.results[i],t=r[0].transcript.trim();if(t)at??=elapsed();if(r.isFinal){n=i+1;if(t)add(t);now=''}else now+=(now?' ':'')+t}
+  if(now)show(line({t:at??elapsed(),text:now,who:speakerAt(at??elapsed())}),true)};
+ sr.onerror=e=>{err=e.error;if(['not-allowed','service-not-allowed','language-not-supported','audio-capture'].includes(err)){me.deaf=true;hint('התמלול החי לא זמין כאן, אבל ההקלטה ממשיכה. הוא עובד בכרום במחשב, לא באפליקציה של Claude.')}};
+ sr.onend=()=>{if(now){add(now);now=''}me.sr=null;me.heard?.();if(err==='network'){me.fails=(me.fails||0)+1;hint('אין חיבור לשירות התמלול. ההקלטה ממשיכה, ומנסים להתחבר שוב.')}
+  setTimeout(()=>{if(cur===me)listen(me)},Math.min(15000,200*2**(me.fails||0)))};
+ try{sr.start()}catch{me.sr=null;me.deaf=true;hint('התמלול החי לא התחיל. ההקלטה ממשיכה.')}
+}
+const hush=me=>new Promise(ok=>{if(!me.sr)return ok();me.heard=ok;try{me.sr.stop()}catch{ok()}setTimeout(ok,2500)});
+lang.onchange=()=>{try{localStorage.setItem('lang',lang.value)}catch{}hint();if(cur){cur.deaf=false;cur.sr?cur.sr.stop():listen(cur)}if(!cur?.rec.lines.length)blank()};
 
 /* storage: chunks are written every few seconds, so a crash loses seconds and not the meeting */
 const mem={recs:new Map(),chunks:[]};let dbp;
@@ -98,7 +164,7 @@ async function start(){
  try{stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:true}})}
  catch(e){return say(e.name==='NotFoundError'?'לא נמצא מיקרופון במכשיר.':e.name==='NotReadableError'?'המיקרופון תפוס בתוכנה אחרת. סוגרים אותה ומנסים שוב.':'אין גישה למיקרופון. אם אישרת עכשיו, לוחצים שוב על התחלת הקלטה. באפליקציית הטלפון של Claude אין גישה למיקרופון, ולכן צריך לפתוח את הדף בדפדפן במחשב.')}
  const now=Date.now(),id='r'+now,name=$('title').value.trim();
- const rec={id,title:name||'פגישה '+new Date(now).toLocaleString('he-IL',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}),started:now,ms:0,bytes:0,mime,state:'recording'};
+ const rec={id,title:name||'פגישה '+new Date(now).toLocaleString('he-IL',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}),started:now,ms:0,bytes:0,mime,lines:[],speakers:[...people],state:'recording'};
  const mr=new MediaRecorder(stream,{mimeType:mime,audioBitsPerSecond:BITS});
  const me=cur={rec,mr,stream,done:0,from:0,saves:Promise.resolve()};
  navigator.locks?.request('rec-'+id,()=>new Promise(r=>me.unlock=r));
@@ -109,17 +175,17 @@ async function start(){
  mr.onstop=()=>finish(me);
  mr.onerror=()=>say('ההקלטה נעצרה בגלל תקלה. מה שהוקלט עד עכשיו נשמר.');
  stream.getTracks()[0].onended=()=>{if(cur===me){say('המיקרופון נותק. מה שהוקלט עד עכשיו נשמר.');stop()}};
- mr.start(SLICE);me.from=performance.now();levels=[];await putRec({...rec}).catch(()=>{});paint();tick();
+ mr.start(SLICE);me.from=performance.now();levels=[];taps=[{t:0,n:talk}];blank();hint();listen(me);await putRec({...rec}).catch(()=>{});paint();tick();
 }
-function stop(){if(!cur)return;cur.done=elapsed();cur.from=0;if(cur.mr.state!=='inactive')cur.mr.stop()}
+function stop(){if(!cur||cur.ending)return;cur.ending=true;$('pause').disabled=true;$('go').disabled=true;cur.done=elapsed();cur.from=0;if(cur.mr.state!=='inactive')cur.mr.stop()}
 async function finish(me){
- if(me.from){me.done+=performance.now()-me.from;me.from=0}
+ me.ending=true;if(me.from){me.done+=performance.now()-me.from;me.from=0}
  me.stream.getTracks().forEach(t=>t.stop());me.ac?.close();me.wake?.release();
- await me.saves;me.rec.ms=me.done;me.rec.state='done';await putRec({...me.rec}).catch(()=>{});me.unlock?.();
- cur=null;$('title').value='';$('time').textContent='00:00';$('info').textContent='ההקלטה נשמרה: '+clock(me.rec.ms)+', '+size(me.rec.bytes)+'.';paint();render();
+ await Promise.all([me.saves,hush(me)]);me.rec.ms=me.done;me.rec.state='done';await putRec({...me.rec}).catch(()=>{});me.unlock?.();
+ cur=null;$('go').disabled=$('pause').disabled=false;$('title').value='';$('time').textContent='00:00';$('info').textContent='ההקלטה נשמרה: '+clock(me.rec.ms)+', '+size(me.rec.bytes)+'.';paint();blank();hint();opened.add(me.rec.id);render();
 }
 $('go').onclick=async()=>{if(busy)return;busy=true;try{cur?stop():await start()}finally{busy=false}};
-$('pause').onclick=()=>{if(!cur)return;if(cur.from){cur.mr.pause();cur.done=elapsed();cur.from=0}else{cur.mr.resume();cur.from=performance.now()}paint();tick()};
+$('pause').onclick=()=>{if(!cur||cur.ending)return;if(cur.from){cur.mr.pause();cur.done=elapsed();cur.from=0;cur.sr?.stop()}else{cur.mr.resume();cur.from=performance.now();listen(cur)}paint();tick()};
 addEventListener('beforeunload',e=>{if(cur)e.preventDefault()});
 setInterval(tick,250);
 
@@ -134,15 +200,16 @@ const draw=t=>{requestAnimationFrame(draw);if(t-last<60)return;last=t;
 requestAnimationFrame(draw);
 
 /* list and playback */
+const opened=new Set();
 const player=new Audio();let playing=null,url;
 const icon=p=>`<svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">${p?'<path d="M4 3h4v12H4zM10 3h4v12h-4z"/>':'<path d="M5 2.5v13l10-6.5z"/>'}</svg>`;
-const el=(tag,p={},...kids)=>{const e=Object.assign(document.createElement(tag),p);e.append(...kids);return e};
 const sync=()=>{for(const li of $('list').children){const me=li.dataset.id===playing,b=li.querySelector('.play'),on=me&&!player.paused;b.innerHTML=icon(on);b.setAttribute('aria-label',on?'השהיית הניגון':'ניגון');const r=li.querySelector('[type=range]');r.hidden=!me;if(me)r.value=player.currentTime}};
 for(const e of ['play','pause','ended','timeupdate'])player.addEventListener(e,sync);
 async function toggle(r){if(playing===r.id)return player.paused?player.play():player.pause();
  player.pause();if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(await audio(r));player.src=url;playing=r.id;sync();
  await player.play().catch(()=>say('הדפדפן לא הצליח לנגן את ההקלטה. אפשר להוריד אותה.'))}
-async function save(r){const blob=await audio(r),ext=r.mime.includes('webm')?'webm':r.mime.includes('ogg')?'ogg':'m4a',filename=r.title.replace(/[\\/:*?"<>|]+/g,'-').trim()+'.'+ext;
+const md=r=>`# ${r.title}\n\n${new Date(r.started).toLocaleString('he-IL')}\n\n${r.lines.map(l=>`[${clock(l.t)}]${l.who?` ${l.who}:`:''}\n${l.text}`).join('\n\n')}\n`;
+async function save(r,text){const blob=text?new Blob([md(r)],{type:'text/markdown'}):await audio(r),ext=text?'md':r.mime.includes('webm')?'webm':r.mime.includes('ogg')?'ogg':'m4a',filename=r.title.replace(/[\\/:*?"<>|]+/g,'-').trim()+'.'+ext;
  if(window.claude?.use){const d=await claude.use('downloads');if(!d)return say('אי אפשר להוריד קבצים בתצוגה הזאת. כדאי לפתוח את הדף בדפדפן במחשב.');try{await d.save({filename,data:blob})}catch(e){if(!/declin|cancel|abort|denied/i.test((e.code||'')+e.name+e.message))say('ההורדה לא הצליחה. אפשר לנסות שוב.')}return}
  const u=URL.createObjectURL(blob);el('a',{href:u,download:filename}).click();setTimeout(()=>URL.revokeObjectURL(u),6e4)}
 async function render(){
@@ -153,11 +220,17 @@ async function render(){
   const seek=el('input',{type:'range',min:0,max:r.ms/1000,step:.1,value:0,id:'s-'+r.id,oninput(){player.currentTime=+this.value}});seek.setAttribute('aria-label','מיקום בהקלטה');
   const li=el('li',{},el('button',{className:'play',onclick:()=>toggle(r)}),name,el('div',{className:'acts'},el('button',{textContent:'הורדה',onclick:()=>save(r)}),del),
    el('small',{textContent:[new Date(r.started).toLocaleDateString('he-IL',{day:'numeric',month:'long',year:'numeric'}),clock(r.ms),size(r.bytes),...(r.state==='cut'?['נקטעה באמצע ושוחזרה']:[])].join(' · ')}),seek);
+  if(r.lines?.length){const jump=async s=>{if(playing!==r.id)await toggle(r);else player.play();player.currentTime=s};
+   const copy=el('button',{textContent:'העתקת התמלול',onclick(){navigator.clipboard.writeText(md(r)).then(()=>this.textContent='הועתק',()=>this.textContent='ההעתקה נחסמה').then(()=>setTimeout(()=>this.textContent='העתקת התמלול',2000))}});
+   const body=el('div',{className:'text',hidden:!opened.has(r.id)},el('div',{className:'acts'},copy,el('button',{textContent:'הורדת התמלול',onclick:()=>save(r,true)})),el('div',{className:'lines',tabIndex:0},...r.lines.map(l=>line(l,jump,()=>r.speakers||[],()=>putRec(r).catch(()=>{})))));
+   body.firstChild.append(adder('p-'+r.id,v=>{r.speakers=[...new Set([...(r.speakers||[]),v])];putRec(r).catch(()=>{}).then(render)}));
+   const t=el('button',{textContent:'תמלול',onclick(){body.hidden=!body.hidden;body.hidden?opened.delete(r.id):opened.add(r.id);this.setAttribute('aria-expanded',!body.hidden)}});t.setAttribute('aria-expanded',!body.hidden);
+   li.querySelector('.acts').prepend(t);li.append(body)}
   li.dataset.id=r.id;return li}));sync()}
 (async()=>{ /* a recording left open by a closed tab is kept, unless another tab is still recording it */
  const held=new Set(((await navigator.locks?.query())?.held??[]).map(l=>l.name));
  for(const r of await allRecs())if(r.state==='recording'&&!held.has('rec-'+r.id)&&r.id!==cur?.rec.id){if(r.bytes){r.state='cut';await putRec(r)}else await drop(r.id)}
  render()})().catch(()=>render());
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({title:$('title').value}));hot?.ready?.(d=>{if(d?.title&&!$('title').value)$('title').value=d.title});
-paint();
+paint();blank();hint();roster();
 }</script></body></html>
