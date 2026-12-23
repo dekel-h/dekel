@@ -16,7 +16,7 @@ Scaffold the Worker + Vite + React + Tailwind + shadcn/ui and set up the `wrangl
 
 ## Milestone 2: Upload + transcription (Week 2)
 
-Build multipart audio upload and the playback endpoint. Add the provider interface, the signed media URLs and the `ProcessMeeting` workflow (submit → await → store → select). Build adapters in order: ElevenLabs Scribe, OpenAI `gpt-transcribe`, then ivrit.ai on RunPod, including the WhisperX-style diarization configuration. Add immutable run storage, the canonical transcript, the transcript view (RTL-aware, speakers, timestamps), corrections with history, speaker → participant mapping, and cost recording.
+Build in-browser recording (start from `prototype/recorder.html`), multipart audio upload and the playback endpoint. Add the provider interface, the signed media URLs and the `ProcessMeeting` workflow (submit → await → store → select). Build adapters in order: ElevenLabs Scribe, OpenAI `gpt-transcribe`, then ivrit.ai on RunPod, including the WhisperX-style diarization configuration. Add immutable run storage, the canonical transcript, the transcript view (RTL-aware, speakers, timestamps), corrections with history, speaker → participant mapping, and cost recording.
 
 **Done when:** a real Hebrew/English recording uploaded on staging comes back with a saved transcript from at least two real providers, and both raw outputs are preserved. Contract tests pass for each provider that is marked as working.
 
@@ -34,7 +34,7 @@ Build the benchmark: reference transcripts, WER/CER (overall, Hebrew, English), 
 
 ## Phase 2+ (not scheduled)
 
-Browser recording, automatic event association, better speaker identification, AI search across meetings, write-capable MCP tools with explicit permission, desktop capture, meeting-platform integrations, real-time transcription.
+Automatic event association, better speaker identification, AI search across meetings, write-capable MCP tools with explicit permission, desktop capture, meeting-platform integrations, real-time transcription.
 
 ## Integration status
 

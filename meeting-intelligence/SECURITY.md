@@ -59,7 +59,7 @@ Anyone speaking in a meeting controls the transcript text. The summarizer is bui
 - Audio is sent to whichever transcription providers are enabled, and transcript text to the LLM provider. Each provider's retention and training policy is reviewed before it is enabled. Settings will show where each meeting's data was sent (from `transcription_runs` and `summary_runs`).
 - Claude Opus 5.6 needs the Anthropic org to have 30-day data retention. Under zero data retention, the configured model is `claude-opus-5-5`.
 - For maximum privacy, self-hosted ivrit.ai on RunPod keeps audio off the managed speech APIs. It still runs on rented GPU infrastructure.
-- **Recording consent:** the UI shows a clear indicator while recording (Phase 2) and a reminder to obtain consent. The rules for recording conversations differ by jurisdiction. The app does not assume recording is permitted and does not give legal advice.
+- **Recording consent:** the UI shows a clear indicator while recording and a reminder to obtain consent. The rules for recording conversations differ by jurisdiction. The app does not assume recording is permitted and does not give legal advice.
 
 ## 8. Backup and recovery (to be finalized in Week 4)
 

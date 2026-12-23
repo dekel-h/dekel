@@ -159,6 +159,13 @@ Anthropic implementation details:
 
 React + TypeScript + Vite + Tailwind + shadcn/ui, desktop-first. Routes: Dashboard, Upcoming, Meetings, Meeting detail (two-panel: summary/decisions/actions/notes | transcript with timestamps and in-transcript search), Search, Benchmark, Settings. The UI handles RTL per text block (`dir="auto"`), because Hebrew and English are mixed within the same transcript.
 
+### Browser recording
+
+- `MediaRecorder`, Opus mono at a 24 kbps target. Container: WebM, then Ogg, then MP4 (AAC on browsers without Opus support).
+- Echo cancellation and noise suppression are off, because they can remove distant speakers and call audio playing through loudspeakers. Automatic gain is on.
+- A chunk is written to IndexedDB every 5 seconds, so a closed tab or crash loses seconds, not the meeting. The finished recording then uploads through the normal multipart flow.
+- Limits: it captures the microphone only. On a video call with headphones, the other side is not recorded (that needs Phase 3 desktop capture). Phones may stop recording when the screen locks.
+
 ## 8. Repository layout (proposed)
 
 ```

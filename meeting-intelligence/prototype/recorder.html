@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>מקליט פגישות</title>
+<meta name="claude:search" content="A Hebrew voice recorder for meetings. Press record, pause or stop, watch the live waveform and file size, then play, rename, download or delete recordings kept in this browser. Audio is compressed to mono Opus. The top of the page turns red while recording. Also known as a voice memo app or meeting recorder.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Hebrew:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1c1110);--ink:light-dark(#2a1216,#fbe9e4);--soft:light-dark(#74535a,#c9a8a2);--line:light-dark(#ecd9d3,#40292a);--field:light-dark(#ffd5c7,#4a211c);--red:#c9341f;--act:light-dark(#b02c19,#ff9d8a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Hebrew",Arial,sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
+header,main{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+header>*,main>*{max-width:960px;margin-inline:auto}
+header{background:var(--field);transition:background .25s}
+.live header{background:var(--red);color:#fff}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+h1{font-size:clamp(24px,4vw,32px);line-height:1.1;margin:0;font-weight:600}
+h2{font-size:22px;margin:0 0 8px;font-weight:600}
+p{margin:0}
+input{font:inherit;color:inherit;background:none;border:0;border-bottom:1px solid currentColor;height:44px;padding:0 2px;border-radius:0}
+#title{flex:1 1 240px;max-width:380px}
+#title::placeholder{color:inherit;opacity:.75}
+#time{direction:ltr;text-align:center;font-size:clamp(64px,15vw,136px);line-height:1;font-weight:500;font-variant-numeric:tabular-nums;margin-top:clamp(20px,4vw,40px)}
+canvas{display:block;width:100%;height:96px;margin-block:12px}
+.ctl{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+button{font:inherit;font-weight:500;color:inherit;background:none;border:1px solid currentColor;border-radius:99px;min-height:44px;padding:0 18px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.big{min-height:60px;padding:0 32px;font-size:18px;background:var(--red);border-color:var(--red);color:#fff}
+.live .big{background:#fff;border-color:#fff;color:#8f1f0e}
+#info{text-align:center;margin-top:16px;min-height:1.6em}
+#msg{margin-top:16px;padding:12px 16px;background:var(--bg);color:var(--ink);border-radius:10px}
+ul{list-style:none;padding:0;margin:0}
+li{border-top:1px solid var(--line);padding:16px 0;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 14px;align-items:center}
+li input[type=text]{width:100%;border-color:transparent;font-weight:500;font-size:17px}
+li input[type=text]:hover,li input[type=text]:focus{border-color:var(--soft)}
+li small{font-size:14px;color:var(--soft);grid-column:2}
+li .play{width:44px;padding:0;display:grid;place-items:center;background:var(--red);border-color:var(--red);color:#fff}
+li .acts{display:flex;gap:6px}
+li .acts button{border-color:transparent;color:var(--act);padding:0 10px}
+li .acts button:hover{border-color:currentColor}
+input[type=range]{direction:ltr;grid-column:2/-1;width:100%;border:0;accent-color:var(--red);height:32px}
+#empty{border-top:1px solid var(--line);padding:24px 0;color:var(--soft)}
+.note{margin-top:28px;color:var(--soft);font-size:14px}
+@media(max-width:560px){li{grid-template-columns:44px minmax(0,1fr)}li .acts{grid-column:2;margin-inline-start:-10px}}
+@media(prefers-reduced-motion:reduce){header{transition:none}}
+</style></head><body>
+<header>
+ <div class="top"><h1>הקלטת פגישה</h1><input id="title" type="text" maxlength="120" placeholder="שם הפגישה (לא חובה)" aria-label="שם הפגישה" dir="auto"></div>
+ <div id="time" role="timer">00:00</div>
+ <canvas id="wave" aria-hidden="true"></canvas>
+ <div class="ctl"><button id="go" class="big">התחלת הקלטה</button><button id="pause" hidden>השהיה</button></div>
+ <p id="info" role="status">לפני שמתחילים, כדאי לוודא שכל המשתתפים מסכימים להקלטה.</p>
+ <p id="msg" role="alert" hidden></p>
+</header>
+<main>
+ <h2>הקלטות</h2>
+ <p id="empty">עוד אין הקלטות. מה שיוקלט יופיע כאן, ואפשר יהיה להאזין לו ולהוריד אותו.</p>
+ <ul id="list"></ul>
+ <p class="note">ההקלטות נשמרות רק בדפדפן הזה, במכשיר הזה. כדאי להוריד הקלטה חשובה. האיכות מותאמת לדיבור: כ‑10MB לשעה. בשיחת וידאו עם אוזניות יוקלט רק הצד שלך.</p>
+</main>
+<script>{
+const $=i=>document.getElementById(i),root=document.documentElement;
+const BITS=24000,SLICE=5000;
+const TYPES=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4;codecs=opus','audio/mp4'];
+const clock=ms=>{const s=Math.floor(ms/1000),p=n=>String(n).padStart(2,'0'),h=Math.floor(s/3600);return (h?h+':':'')+p(Math.floor(s/60)%60)+':'+p(s%60)};
+const size=b=>b<1e6?Math.round(b/1e3)+'KB':(b/1e6).toFixed(1)+'MB';
+const say=t=>{$('msg').hidden=!t;$('msg').textContent=t||''};
+
+/* storage: chunks are written every few seconds, so a crash loses seconds and not the meeting */
+const mem={recs:new Map(),chunks:[]};let dbp;
+const open=()=>dbp??=new Promise(ok=>{try{const r=indexedDB.open('meeting-recorder',1);
+ r.onupgradeneeded=()=>{r.result.createObjectStore('recs',{keyPath:'id'});r.result.createObjectStore('chunks',{autoIncrement:true}).createIndex('rec','rec')};
+ r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)}catch{ok(null)}});
+const tx=async(stores,mode,fn)=>{const d=await open();return new Promise((ok,no)=>{const t=d.transaction(stores,mode),q=fn(t);t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error)})};
+const putRec=async r=>{mem.recs.set(r.id,r);if(await open())await tx(['recs'],'readwrite',t=>t.objectStore('recs').put(r))};
+const putChunk=async(rec,blob)=>{if(await open())try{return await tx(['chunks'],'readwrite',t=>t.objectStore('chunks').add({rec,blob}))}catch{say('אין מספיק מקום בדפדפן. ההקלטה ממשיכה, אבל צריך להוריד אותה לפני שסוגרים את הדף.')}
+ mem.chunks.push({rec,blob})};
+const allRecs=async()=>{if(await open())for(const r of await tx(['recs'],'readonly',t=>t.objectStore('recs').getAll()))if(!mem.recs.has(r.id))mem.recs.set(r.id,r);return [...mem.recs.values()].sort((a,b)=>b.started-a.started)};
+const audio=async r=>{const a=await open()?await tx(['chunks'],'readonly',t=>t.objectStore('chunks').index('rec').getAll(r.id)):[];
+ return new Blob([...a,...mem.chunks.filter(c=>c.rec===r.id)].map(c=>c.blob),{type:r.mime.split(';')[0]})};
+const drop=async id=>{mem.recs.delete(id);mem.chunks=mem.chunks.filter(c=>c.rec!==id);
+ if(await open())await tx(['recs','chunks'],'readwrite',t=>{t.objectStore('recs').delete(id);t.objectStore('chunks').index('rec').openKeyCursor(IDBKeyRange.only(id)).onsuccess=e=>{const c=e.target.result;if(c){t.objectStore('chunks').delete(c.primaryKey);c.continue()}}})};
+
+/* recording */
+let cur=null,busy=false,levels=[];
+const elapsed=()=>cur?cur.done+(cur.from?performance.now()-cur.from:0):0;
+const paint=()=>{const on=!!cur,held=on&&!cur.from;root.classList.toggle('live',on&&!held);
+ $('go').textContent=on?'סיום ושמירה':'התחלת הקלטה';$('pause').hidden=!on;$('pause').textContent=held?'המשך':'השהיה'};
+const tick=()=>{if(!cur)return;$('time').textContent=clock(elapsed());
+ $('info').textContent=(cur.from?'מקליט':'בהשהיה')+(cur.rec.bytes?', '+size(cur.rec.bytes)+' עד עכשיו':'')};
+async function start(){
+ say('');
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return say('הדפדפן הזה לא תומך בהקלטה. כדאי לפתוח את הדף בכרום במחשב.');
+ const mime=TYPES.find(t=>MediaRecorder.isTypeSupported(t));if(!mime)return say('הדפדפן הזה לא תומך בפורמט הקלטה מתאים. כדאי לנסות בכרום.');
+ let stream;
+ /* echo cancellation and noise suppression remove far voices and call audio from the speakers */
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:true}})}
+ catch(e){return say(e.name==='NotFoundError'?'לא נמצא מיקרופון במכשיר.':e.name==='NotReadableError'?'המיקרופון תפוס בתוכנה אחרת. סוגרים אותה ומנסים שוב.':'אין גישה למיקרופון. אם אישרת עכשיו, לוחצים שוב על התחלת הקלטה. באפליקציית הטלפון של Claude אין גישה למיקרופון, ולכן צריך לפתוח את הדף בדפדפן במחשב.')}
+ const now=Date.now(),id='r'+now,name=$('title').value.trim();
+ const rec={id,title:name||'פגישה '+new Date(now).toLocaleString('he-IL',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}),started:now,ms:0,bytes:0,mime,state:'recording'};
+ const mr=new MediaRecorder(stream,{mimeType:mime,audioBitsPerSecond:BITS});
+ const me=cur={rec,mr,stream,done:0,from:0,saves:Promise.resolve()};
+ navigator.locks?.request('rec-'+id,()=>new Promise(r=>me.unlock=r));
+ navigator.wakeLock?.request('screen').then(w=>{if(cur===me)me.wake=w;else w.release()}).catch(()=>{});
+ try{const ac=me.ac=new AudioContext(),an=ac.createAnalyser();an.fftSize=1024;ac.createMediaStreamSource(stream).connect(an);const buf=new Float32Array(1024);
+  me.level=()=>{an.getFloatTimeDomainData(buf);let s=0;for(const v of buf)s+=v*v;return Math.min(1,Math.sqrt(s/1024)*6)}}catch{}
+ mr.ondataavailable=e=>{if(!e.data.size)return;rec.bytes+=e.data.size;rec.ms=elapsed();me.saves=me.saves.then(()=>putChunk(id,e.data)).then(()=>putRec({...rec})).catch(()=>{})};
+ mr.onstop=()=>finish(me);
+ mr.onerror=()=>say('ההקלטה נעצרה בגלל תקלה. מה שהוקלט עד עכשיו נשמר.');
+ stream.getTracks()[0].onended=()=>{if(cur===me){say('המיקרופון נותק. מה שהוקלט עד עכשיו נשמר.');stop()}};
+ mr.start(SLICE);me.from=performance.now();levels=[];await putRec({...rec}).catch(()=>{});paint();tick();
+}
+function stop(){if(!cur)return;cur.done=elapsed();cur.from=0;if(cur.mr.state!=='inactive')cur.mr.stop()}
+async function finish(me){
+ if(me.from){me.done+=performance.now()-me.from;me.from=0}
+ me.stream.getTracks().forEach(t=>t.stop());me.ac?.close();me.wake?.release();
+ await me.saves;me.rec.ms=me.done;me.rec.state='done';await putRec({...me.rec}).catch(()=>{});me.unlock?.();
+ cur=null;$('title').value='';$('time').textContent='00:00';$('info').textContent='ההקלטה נשמרה: '+clock(me.rec.ms)+', '+size(me.rec.bytes)+'.';paint();render();
+}
+$('go').onclick=async()=>{if(busy)return;busy=true;try{cur?stop():await start()}finally{busy=false}};
+$('pause').onclick=()=>{if(!cur)return;if(cur.from){cur.mr.pause();cur.done=elapsed();cur.from=0}else{cur.mr.resume();cur.from=performance.now()}paint();tick()};
+addEventListener('beforeunload',e=>{if(cur)e.preventDefault()});
+setInterval(tick,250);
+
+/* waveform: newest sound on the right */
+const cv=$('wave'),g=cv.getContext('2d');let last=0;
+const draw=t=>{requestAnimationFrame(draw);if(t-last<60)return;last=t;
+ if(cur?.from)levels.push(cur.level?.()??0);
+ const w=cv.clientWidth,h=cv.clientHeight,d=devicePixelRatio||1;if(cv.width!==Math.round(w*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}
+ g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);g.fillStyle=getComputedStyle(cv).color;
+ const n=Math.ceil(w/6);if(levels.length>n)levels=levels.slice(-n);
+ for(let i=0;i<n;i++){const v=cur?levels[levels.length-1-i]??0:0,b=Math.max(3,v*h);g.globalAlpha=v?1:.35;g.fillRect(w-3-i*6,(h-b)/2,3,b)}};
+requestAnimationFrame(draw);
+
+/* list and playback */
+const player=new Audio();let playing=null,url;
+const icon=p=>`<svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">${p?'<path d="M4 3h4v12H4zM10 3h4v12h-4z"/>':'<path d="M5 2.5v13l10-6.5z"/>'}</svg>`;
+const el=(tag,p={},...kids)=>{const e=Object.assign(document.createElement(tag),p);e.append(...kids);return e};
+const sync=()=>{for(const li of $('list').children){const me=li.dataset.id===playing,b=li.querySelector('.play'),on=me&&!player.paused;b.innerHTML=icon(on);b.setAttribute('aria-label',on?'השהיית הניגון':'ניגון');const r=li.querySelector('[type=range]');r.hidden=!me;if(me)r.value=player.currentTime}};
+for(const e of ['play','pause','ended','timeupdate'])player.addEventListener(e,sync);
+async function toggle(r){if(playing===r.id)return player.paused?player.play():player.pause();
+ player.pause();if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(await audio(r));player.src=url;playing=r.id;sync();
+ await player.play().catch(()=>say('הדפדפן לא הצליח לנגן את ההקלטה. אפשר להוריד אותה.'))}
+async function save(r){const blob=await audio(r),ext=r.mime.includes('webm')?'webm':r.mime.includes('ogg')?'ogg':'m4a',filename=r.title.replace(/[\\/:*?"<>|]+/g,'-').trim()+'.'+ext;
+ if(window.claude?.use){const d=await claude.use('downloads');if(!d)return say('אי אפשר להוריד קבצים בתצוגה הזאת. כדאי לפתוח את הדף בדפדפן במחשב.');try{await d.save({filename,data:blob})}catch(e){if(!/declin|cancel|abort|denied/i.test((e.code||'')+e.name+e.message))say('ההורדה לא הצליחה. אפשר לנסות שוב.')}return}
+ const u=URL.createObjectURL(blob);el('a',{href:u,download:filename}).click();setTimeout(()=>URL.revokeObjectURL(u),6e4)}
+async function render(){
+ const recs=(await allRecs()).filter(r=>r.state!=='recording'&&r.bytes);$('empty').hidden=!!recs.length;
+ $('list').replaceChildren(...recs.map(r=>{
+  const name=el('input',{type:'text',value:r.title,maxLength:120,dir:'auto',id:'n-'+r.id,onchange(){r.title=this.value.trim()||r.title;this.value=r.title;putRec(r).catch(()=>{})}});name.setAttribute('aria-label','שם ההקלטה');
+  const del=el('button',{textContent:'מחיקה',onclick(){if(this.dataset.sure){if(playing===r.id){player.pause();playing=null}return drop(r.id).then(render)}this.dataset.sure=1;this.textContent='למחוק לתמיד?';setTimeout(()=>{delete this.dataset.sure;this.textContent='מחיקה'},4000)}});
+  const seek=el('input',{type:'range',min:0,max:r.ms/1000,step:.1,value:0,id:'s-'+r.id,oninput(){player.currentTime=+this.value}});seek.setAttribute('aria-label','מיקום בהקלטה');
+  const li=el('li',{},el('button',{className:'play',onclick:()=>toggle(r)}),name,el('div',{className:'acts'},el('button',{textContent:'הורדה',onclick:()=>save(r)}),del),
+   el('small',{textContent:[new Date(r.started).toLocaleDateString('he-IL',{day:'numeric',month:'long',year:'numeric'}),clock(r.ms),size(r.bytes),...(r.state==='cut'?['נקטעה באמצע ושוחזרה']:[])].join(' · ')}),seek);
+  li.dataset.id=r.id;return li}));sync()}
+(async()=>{ /* a recording left open by a closed tab is kept, unless another tab is still recording it */
+ const held=new Set(((await navigator.locks?.query())?.held??[]).map(l=>l.name));
+ for(const r of await allRecs())if(r.state==='recording'&&!held.has('rec-'+r.id)&&r.id!==cur?.rec.id){if(r.bytes){r.state='cut';await putRec(r)}else await drop(r.id)}
+ render()})().catch(()=>render());
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({title:$('title').value}));hot?.ready?.(d=>{if(d?.title&&!$('title').value)$('title').value=d.title});
+paint();
+}</script></body></html>
